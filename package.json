@@ -1,0 +1,49 @@
+{
+  "name": "@yacon/chatsdi-mcp",
+  "version": "0.1.0",
+  "description": "TypeScript MCP server for Fatture in Cloud REST API v2 (Yacon S.r.l.)",
+  "type": "module",
+  "main": "./dist/index.js",
+  "bin": {
+    "chatsdi-mcp": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && chmod +x dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "dev:stdio": "tsx src/index.ts --transport stdio",
+    "dev:http": "tsx src/index.ts --transport http",
+    "start": "node dist/index.js",
+    "start:http": "node dist/index.js --transport http"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "fatture-in-cloud",
+    "sdi",
+    "e-invoice",
+    "fatturazione-elettronica",
+    "typescript"
+  ],
+  "author": "Yacon S.r.l.",
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.8"
+  }
+}
