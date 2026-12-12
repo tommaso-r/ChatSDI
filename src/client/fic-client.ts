@@ -153,7 +153,7 @@ export class FicClient {
         try {
           return await response.text();
         } catch (err) {
-          if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
+          if (controller.signal.aborted) {
             throw new McpAppError({
               code: 'FIC_TIMEOUT',
               message: `Fatture in Cloud API request timed out after ${this.timeoutMs}ms (${options.method} ${options.path}).`,
@@ -169,12 +169,7 @@ export class FicClient {
       };
 
       if (!response.ok) {
-        const rawText = await readBodyText().catch((err) => {
-          if (err instanceof McpAppError && err.code === 'FIC_TIMEOUT') {
-            throw err;
-          }
-          return '';
-        });
+        const rawText = await readBodyText().catch(() => '');
         let parsed: Record<string, unknown> | undefined;
         try {
           parsed = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : undefined;
