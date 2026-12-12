@@ -122,87 +122,113 @@ export class FicClient {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
 
-    let response: Response;
     try {
-      response = await this.fetchImpl(url.toString(), {
-        method: options.method,
-        headers,
-        body: bodyStr,
-        signal: controller.signal,
-      });
-    } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') {
+      let response: Response;
+      try {
+        response = await this.fetchImpl(url.toString(), {
+          method: options.method,
+          headers,
+          body: bodyStr,
+          signal: controller.signal,
+        });
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') {
+          throw new McpAppError({
+            code: 'FIC_TIMEOUT',
+            message: `Fatture in Cloud API request timed out after ${this.timeoutMs}ms (${options.method} ${options.path}).`,
+            cause: err,
+          });
+        }
         throw new McpAppError({
-          code: 'FIC_TIMEOUT',
-          message: `Fatture in Cloud API request timed out after ${this.timeoutMs}ms (${options.method} ${options.path}).`,
+          code: 'FIC_NETWORK_ERROR',
+          message: `Network error calling Fatture in Cloud API (${options.method} ${options.path}): ${err instanceof Error ? err.message : String(err)}`,
           cause: err,
         });
       }
-      throw new McpAppError({
-        code: 'FIC_NETWORK_ERROR',
-        message: `Network error calling Fatture in Cloud API (${options.method} ${options.path}): ${err instanceof Error ? err.message : String(err)}`,
-        cause: err,
-      });
-    } finally {
-      clearTimeout(timer);
-    }
 
-    const rateLimit = extractRateLimit(response.headers);
-    const retryAfterSeconds = parseIntHeader(response.headers, 'Retry-After');
+      const rateLimit = extractRateLimit(response.headers);
+      const retryAfterSeconds = parseIntHeader(response.headers, 'Retry-After');
 
-    if (!response.ok) {
-      const rawText = await response.text().catch(() => '');
-      let parsed: Record<string, unknown> | undefined;
-      try {
-        parsed = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : undefined;
-      } catch {
-        parsed = undefined;
+      const readBodyText = async (): Promise<string> => {
+        try {
+          return await response.text();
+        } catch (err) {
+          if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
+            throw new McpAppError({
+              code: 'FIC_TIMEOUT',
+              message: `Fatture in Cloud API request timed out after ${this.timeoutMs}ms (${options.method} ${options.path}).`,
+              cause: err,
+            });
+          }
+          throw new McpAppError({
+            code: 'FIC_NETWORK_ERROR',
+            message: `Network error reading Fatture in Cloud API response (${options.method} ${options.path}): ${err instanceof Error ? err.message : String(err)}`,
+            cause: err,
+          });
+        }
+      };
+
+      if (!response.ok) {
+        const rawText = await readBodyText().catch((err) => {
+          if (err instanceof McpAppError && err.code === 'FIC_TIMEOUT') {
+            throw err;
+          }
+          return '';
+        });
+        let parsed: Record<string, unknown> | undefined;
+        try {
+          parsed = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : undefined;
+        } catch {
+          parsed = undefined;
+        }
+
+        const apiError = parsed?.error as Record<string, unknown> | string | undefined;
+        const message =
+          (typeof apiError === 'object' && apiError !== null && typeof apiError.message === 'string'
+            ? apiError.message
+            : undefined) ??
+          (typeof parsed?.error_description === 'string' ? parsed.error_description : undefined) ??
+          (typeof apiError === 'string' ? apiError : undefined) ??
+          (rawText || `Fatture in Cloud API error (HTTP ${response.status}).`);
+
+        const validationResult =
+          typeof apiError === 'object' && apiError !== null && 'validation_result' in apiError
+            ? apiError.validation_result
+            : undefined;
+
+        throw new McpAppError({
+          code: mapHttpStatusToErrorCode(response.status),
+          status: response.status,
+          message,
+          validationResult,
+          extra: parsed?.extra,
+          retryAfterSeconds,
+          rateLimit,
+        });
       }
 
-      const apiError = parsed?.error as Record<string, unknown> | string | undefined;
-      const message =
-        (typeof apiError === 'object' && apiError !== null && typeof apiError.message === 'string'
-          ? apiError.message
-          : undefined) ??
-        (typeof parsed?.error_description === 'string' ? parsed.error_description : undefined) ??
-        (typeof apiError === 'string' ? apiError : undefined) ??
-        (rawText || `Fatture in Cloud API error (HTTP ${response.status}).`);
+      if (response.status === 204) {
+        return { data: { deleted: true } as T, rateLimit };
+      }
 
-      const validationResult =
-        typeof apiError === 'object' && apiError !== null && 'validation_result' in apiError
-          ? apiError.validation_result
-          : undefined;
+      const contentType = response.headers.get('content-type') ?? '';
+      if (options.responseType === 'text' || contentType.includes('xml') || contentType.includes('text/plain')) {
+        const text = await readBodyText();
+        return { data: text as T, rateLimit };
+      }
 
-      throw new McpAppError({
-        code: mapHttpStatusToErrorCode(response.status),
-        status: response.status,
-        message,
-        validationResult,
-        extra: parsed?.extra,
-        retryAfterSeconds,
-        rateLimit,
-      });
-    }
+      const text = await readBodyText();
+      if (!text) {
+        return { data: {} as T, rateLimit };
+      }
 
-    if (response.status === 204) {
-      return { data: { deleted: true } as T, rateLimit };
-    }
-
-    const contentType = response.headers.get('content-type') ?? '';
-    if (options.responseType === 'text' || contentType.includes('xml') || contentType.includes('text/plain')) {
-      const text = await response.text();
-      return { data: text as T, rateLimit };
-    }
-
-    const text = await response.text();
-    if (!text) {
-      return { data: {} as T, rateLimit };
-    }
-
-    try {
-      return { data: JSON.parse(text) as T, rateLimit };
-    } catch {
-      return { data: text as T, rateLimit };
+      try {
+        return { data: JSON.parse(text) as T, rateLimit };
+      } catch {
+        return { data: text as T, rateLimit };
+      }
+    } finally {
+      clearTimeout(timer);
     }
   }
 }

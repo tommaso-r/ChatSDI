@@ -125,4 +125,33 @@ describe('FicClient', () => {
 
     expect(res.data).toBe(xml);
   });
+
+  it('aborts with FIC_TIMEOUT when reading the response body stalls', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (_url, init) => {
+      const signal = init?.signal;
+      const stalledBody = new ReadableStream({
+        start(controller) {
+          signal?.addEventListener('abort', () => {
+            const abortErr = new Error('The operation was aborted.');
+            abortErr.name = 'AbortError';
+            controller.error(abortErr);
+          });
+        },
+      });
+      return new Response(stalledBody, {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+
+    const client = new FicClient({
+      accessToken: 'a/tok',
+      timeoutMs: 25,
+      fetchImpl: fetchMock,
+    });
+
+    await expect(client.request({ method: 'GET', path: '/user/info' })).rejects.toMatchObject({
+      code: 'FIC_TIMEOUT',
+    });
+  });
 });
