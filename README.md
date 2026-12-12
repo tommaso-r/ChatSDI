@@ -1,27 +1,45 @@
 <p align="center">
-  <img src="assets/logo.png" alt="ChatSDI" width="420">
+  <img src="assets/readme-banner.png" alt="ChatSDI" width="840">
 </p>
 
-MCP non ufficiale per le principali operazioni su Fatture in Cloud. Solo a scopo dimostrativo: non è consigliato l’uso autonomo da parte di un’AI, perché i dati sono importanti. [More on the disclaimer](#disclaimer).
+# ChatSDI
 
-## Quick Start
+**Collega il tuo assistente AI a Fatture in Cloud.** ChatSDI è un server [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) scritto in TypeScript. Da un client come Cursor o Claude Desktop puoi consultare i dati aziendali, lavorare su anagrafiche e documenti e seguire il flusso di fatturazione elettronica tramite l’API v2 di Fatture in Cloud.
 
-Node.js 20 o successivo. Il token si crea in Fatture in Cloud → Applicazioni → Autenticazione manuale.
+[Avvio rapido](#avvio-rapido) · [Configurazione dei client](#configurazione-dei-client) · [Strumenti MCP](#strumenti-mcp) · [Come contribuire](#come-contribuire)
+
+## Cosa puoi fare
+
+- **Consultare l’attività aziendale.** Cerca clienti, fornitori, prodotti e documenti emessi o ricevuti. Consulta movimenti di prima nota, corrispettivi e F24.
+- **Preparare documenti.** Recupera le aliquote IVA e i metodi di pagamento, calcola i totali e crea o aggiorna i documenti in Fatture in Cloud.
+- **Gestire la fatturazione elettronica.** Verifica l’XML, simula l’invio e trasmetti la fattura al Sistema di Interscambio (SdI) con una conferma esplicita. Puoi anche consultare il motivo di un eventuale scarto.
+
+Per iniziare in sola lettura, imposta `FIC_READ_ONLY=true`. Puoi usare ChatSDI in locale via stdio oppure via Streamable HTTP, anche con Docker.
+
+## Avvio rapido
+
+Servono Node.js 20 o successivo e un token API. Puoi generarlo in Fatture in Cloud → Applicazioni → Autenticazione manuale.
 
 ```bash
-npm install
+git clone https://github.com/tommaso-r/ChatSDI.git
+cd ChatSDI
+npm ci
 npm run build
-FIC_ACCESS_TOKEN="a/your-token" FIC_COMPANY_ID="12345" npm start
+FIC_ACCESS_TOKEN="a/your-token" FIC_COMPANY_ID="12345" FIC_READ_ONLY=true npm start
 ```
 
-HTTP remoto (`GET /healthz` per il controllo):
+### Streamable HTTP
+
+Il server espone l’endpoint MCP su `/mcp` e il controllo di stato su `GET /healthz`.
 
 ```bash
+export MCP_HTTP_AUTH_TOKEN="$(openssl rand -hex 32)"
+
 FIC_ACCESS_TOKEN="a/your-token" \
 MCP_TRANSPORT=http \
 MCP_HTTP_HOST=0.0.0.0 \
 MCP_HTTP_PORT=3000 \
-MCP_HTTP_AUTH_TOKEN="$(openssl rand -hex 32)" \
+FIC_READ_ONLY=true \
 npm run start:http
 ```
 
@@ -33,14 +51,15 @@ docker build -t chatsdi-mcp .
 docker run --rm -p 3000:3000 \
   -e FIC_ACCESS_TOKEN="a/your-token" \
   -e FIC_COMPANY_ID="12345" \
+  -e FIC_READ_ONLY=true \
   -e MCP_HTTP_AUTH_TOKEN="your-strong-secret" \
   -e MCP_CONFIRMATION_SECRET="your-confirmation-secret" \
   chatsdi-mcp
 ```
 
-## Client Configuration
+## Configurazione dei client
 
-Cursor, stdio:
+### Cursor via stdio
 
 ```json
 {
@@ -51,14 +70,16 @@ Cursor, stdio:
       "env": {
         "FIC_ACCESS_TOKEN": "a/your-token",
         "FIC_COMPANY_ID": "12345",
-        "FIC_READ_ONLY": "false"
+        "FIC_READ_ONLY": "true"
       }
     }
   }
 }
 ```
 
-Claude Desktop, stdio. `--read-only` non registra i tool di scrittura:
+### Claude Desktop via stdio
+
+Usa `--read-only` per registrare solo gli strumenti di lettura.
 
 ```json
 {
@@ -75,7 +96,7 @@ Claude Desktop, stdio. `--read-only` non registra i tool di scrittura:
 }
 ```
 
-Client HTTP remoto:
+### Client HTTP remoto
 
 ```json
 {
@@ -90,11 +111,11 @@ Client HTTP remoto:
 }
 ```
 
-## Environment Variables
+## Variabili d’ambiente
 
 Elenco completo in [`.env.example`](.env.example).
 
-| Variable | Required | Default | Description |
+| Variabile | Obbligatoria | Valore predefinito | Descrizione |
 | --- | --- | --- | --- |
 | `FIC_ACCESS_TOKEN` | Sì | — | Token Fatture in Cloud |
 | `FIC_COMPANY_ID` | No | — | Azienda usata se il tool non riceve `company_id` |
@@ -113,12 +134,12 @@ Elenco completo in [`.env.example`](.env.example).
 | `MCP_HTTP_SESSION_MODE` | No | `stateless` | `stateless` o `stateful` |
 | `LOG_LEVEL` | No | `info` | `error`, `warn`, `info`, `debug`. Solo su stderr |
 
-## Implemented MCP Tools
+## Strumenti MCP
 
-Creare un documento non lo invia allo SDI. L’invio reale, l’email al cliente e ogni cancellazione chiedono una seconda conferma.
+La creazione del documento e la trasmissione al SdI sono operazioni distinte. L’invio al SdI, la programmazione di un’email al cliente e le cancellazioni richiedono un passaggio di conferma.
 
 <details>
-<summary>Elenco tool</summary>
+<summary>Elenco completo degli strumenti</summary>
 
 | Area | Tool | Conferma |
 | --- | --- | --- |
@@ -142,7 +163,9 @@ Creare un documento non lo invia allo SDI. L’invio reale, l’email al cliente
 
 </details>
 
-## Verification
+## Come contribuire
+
+Puoi segnalare problemi o proporre funzionalità nelle [issue](https://github.com/tommaso-r/ChatSDI/issues). Le pull request sono benvenute. Prima di aprirne una, esegui questi controlli dalla radice del repository.
 
 ```bash
 npm run typecheck
@@ -152,8 +175,6 @@ npm test
 
 ## Disclaimer
 
-ChatSDI è un server MCP non ufficiale. Non è affiliato a Fatture in Cloud né al suo editore.
+ChatSDI è un progetto dimostrativo indipendente, senza affiliazione con Fatture in Cloud o con il suo editore. L’integrazione copre le operazioni elencate nella sezione [Strumenti MCP](#strumenti-mcp).
 
-Copre le operazioni principali dell’API, non l’API intera. Serve a dimostrare il collegamento: creare e modificare anagrafiche e documenti, e, con una conferma esplicita, inviare una fattura allo SDI o un’email al cliente.
-
-Non è consigliato l’uso autonomo da parte di un’AI. I dati sono fiscali. Controlla ogni azione e tieni `FIC_READ_ONLY=true` finché non vuoi scrivere. Chi configura il token resta responsabile di ciò che viene inviato.
+Il server accede a dati fiscali. È sconsigliato affidarne l’uso autonomo a un assistente AI. Verifica le operazioni prima di eseguirle e mantieni `FIC_READ_ONLY=true` finché ti serve solo consultare i dati. Chi configura il token resta responsabile di ciò che viene inviato.
