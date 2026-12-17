@@ -6,7 +6,7 @@
 
 **Collega il tuo assistente AI a Fatture in Cloud.** ChatSDI è un server [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) scritto in TypeScript. Da un client come Cursor o Claude Desktop puoi consultare i dati aziendali, lavorare su anagrafiche e documenti e seguire il flusso di fatturazione elettronica tramite l’API v2 di Fatture in Cloud.
 
-[Avvio rapido](#avvio-rapido) · [Configurazione dei client](#configurazione-dei-client) · [Strumenti MCP](#strumenti-mcp) · [Come contribuire](#come-contribuire)
+[Avvio rapido](#avvio-rapido) · [Configurazione dei client](#configurazione-dei-client) · [Strumenti MCP](#strumenti-mcp) · [Come contribuire](#come-contribuire) · [Licenza](#licenza)
 
 ## Cosa puoi fare
 
@@ -172,6 +172,14 @@ npm run typecheck
 npm run build
 npm test
 ```
+
+## Licenza
+
+Il core self-hosted di ChatSDI è codice pubblico / source-available, rilasciato sotto la **Elastic License 2.0 (ELv2)** (vedi [`LICENSE`](LICENSE)).
+
+L’uso interno self-hosted è consentito. È vietato offrirlo a terzi come servizio gestito o come SaaS concorrente.
+
+**ChatSDI Cloud** ([chatsdi.it](https://chatsdi.it)) è il servizio commerciale gestito da Yacon S.r.l.
 
 ## Disclaimer
 
