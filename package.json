@@ -34,7 +34,12 @@
     "typescript"
   ],
   "author": "Yacon S.r.l.",
-  "license": "UNLICENSED",
+  "license": "Elastic-2.0",
+  "homepage": "https://chatsdi.it",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tommaso-r/ChatSDI.git"
+  },
   "private": true,
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
